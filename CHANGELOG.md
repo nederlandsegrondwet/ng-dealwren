@@ -26,6 +26,14 @@ minor versions can still change behaviour.
 
 ### Fixed
 
+- **Warmup bounces no longer pause sending** (from upstream Sellbird #360).
+  The bounce-rate kill switch counted every bounce notice in the inbox,
+  including ones for warmup-service mail and Gmail's "Delivery Status
+  Notification (Delay)" retries, so a warmed-up mailbox could pause itself with
+  none of DealWren's own emails bounced. Now only a bounce matched to an email
+  DealWren sent counts, and a delay notice is ignored (the server is still
+  retrying). If sending was paused this way, `dealwren sending resume` resets
+  the counter.
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
   as empty.** A refused IMAP login (a Gmail account that wants an app
   password, a changed password) was logged and then reported as "no new

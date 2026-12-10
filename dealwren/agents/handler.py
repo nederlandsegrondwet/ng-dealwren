@@ -1334,6 +1334,10 @@ class Handler:
 
     async def _handle_bounce(self, msg):
         """A bounce is a data bug AND a reputation threat. Fix both."""
+        # A delay notice means the server is still retrying: not a bounce.
+        if "(delay)" in (msg.subject or "").lower():
+            logger.info(f"Handler: delivery delay notice ignored ({msg.subject[:60]}).")
+            return
         outbox_item = await self.state.find_outbox_by_message_id(msg.in_reply_to)
         prospect = None
         if outbox_item:
@@ -1352,10 +1356,13 @@ class Handler:
                 f"cancelled {cancelled} queued email(s)."
             )
         else:
+            # Not one of DealWren's emails (warmup traffic, the user's own
+            # mail): it says nothing about list quality, so it doesn't count.
             logger.warning(
                 f"Handler: bounce received ({msg.subject[:60]}) but couldn't "
-                "match it to a sent email."
+                "match it to a sent email; not counted toward the bounce rate."
             )
+            return
 
         bounces = await self.state.increment_setting(BOUNCE_COUNT_KEY)
         total_sent = await self.state.count_outbox_sent()
