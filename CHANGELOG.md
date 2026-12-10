@@ -26,6 +26,21 @@ minor versions can still change behaviour.
 
 ### Fixed
 
+- **A Gmail rate limit no longer costs a whole cycle's sending** (from upstream
+  Sellbird #354). Gmail answers a client reading too fast with 429, a 5xx, or
+  a 403 saying the per-user quota is spent. None were retried, so one of them
+  aborted the 7-day inbox read, which held the send phase for that cycle. Those
+  answers are now retried with jittered exponential backoff (to a 32s ceiling,
+  four attempts), honouring `Retry-After`. A 403 that is a real refusal still
+  fails at once, a send is never retried, and the optional Message-ID lookup
+  after a send never waits out a backoff.
+- **One broken Overpass mirror no longer hides the healthy ones** (from
+  upstream Sellbird #354). A mirror answering 200 with an error page instead of
+  JSON now falls through to the next mirror, as a 503 does.
+- **OpenStreetMap discovery knows real-estate searches** (from upstream
+  Sellbird #354): estate agents, property management, notaries, financial
+  advisors, construction companies and law firms, including the Spanish and
+  Portuguese terms.
 - **A reply from another address stops that person's follow-ups** (from
   upstream Sellbird #335). Replies were matched to a person by the sender's
   address only, so someone written to at info@ who answered from a personal

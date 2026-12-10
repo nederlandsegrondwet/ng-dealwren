@@ -118,6 +118,8 @@ async def test_http_failures_do_not_become_an_empty_inbox(monkeypatch, status, b
     transport = httpx.MockTransport(lambda request: httpx.Response(status, text=body))
     monkeypatch.setattr(gmail.httpx, 'AsyncClient',
                         lambda **kwargs: client(transport=transport, **kwargs))
+    # A 503 is retried with backoff first; don't wait it out for real.
+    monkeypatch.setattr(gmail, '_retry_delay', lambda *a, **k: 0.0)
     p = GmailProvider(SimpleNamespace(), SimpleNamespace())
     p._token = AsyncMock(return_value='synthetic-token')
     with pytest.raises(RuntimeError):
