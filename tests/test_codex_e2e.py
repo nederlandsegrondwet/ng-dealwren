@@ -21,6 +21,7 @@ import pytest
 
 import dealwren.brain as brain_mod
 import dealwren.codex as hc
+import dealwren.integrations.quota as quota_mod
 
 # The Codex provider supports macOS and Linux only (see dealwren.codex).
 pytestmark = pytest.mark.skipif(sys.platform == "win32",
@@ -78,6 +79,9 @@ class Harness:
         monkeypatch.setattr(hc, "find_codex", lambda: "codex")
         monkeypatch.setattr(hc, "native_codex_home", lambda: self.native)
         monkeypatch.setattr(brain_mod, "RETRY_BASE_DELAY", 0)
+        # Never this machine's real Claude login: its live quota would decide
+        # whether the Claude cycles run. No login means DealWren's call count.
+        monkeypatch.setattr(quota_mod, "get_oauth_token", lambda: None)
         real_exec = asyncio.create_subprocess_exec
 
         async def exec_routed(program, *args, **kwargs):
