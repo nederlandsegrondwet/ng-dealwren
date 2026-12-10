@@ -53,6 +53,12 @@ something is pushed to a public repository, deleting it later doesn't remove it:
 old commits stay reachable by their hash and PR descriptions keep an edit
 history.
 
+## Running the tests
+
+Install the dev extra (`pip install -e '.[dev]'`) and run the suite in parallel
+with `python -m pytest -n auto` (about four times faster than a plain
+`python -m pytest`, which runs serially and is handy with `--pdb` or `-s`).
+
 ## Test and verification email
 
 Every test or verification email goes to an address you own, set up for that

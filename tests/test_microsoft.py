@@ -296,10 +296,25 @@ async def test_inbox_is_read_without_changing_it(graph):
 
 
 @pytest.mark.asyncio
-async def test_unreadable_inbox_raises_so_sends_are_held(graph):
+async def test_unreadable_inbox_raises_so_sends_are_held(graph, monkeypatch):
+    # A 503 without Retry-After waits the default 5s and retries once; record
+    # the wait instead of sleeping it so the suite stays fast.
+    import asyncio
+    import types
+    waits = []
+
+    async def fake_sleep(seconds):
+        waits.append(seconds)
+
+    stand_in = types.SimpleNamespace(**{k: getattr(asyncio, k) for k in dir(asyncio)
+                                        if not k.startswith("__")})
+    stand_in.sleep = fake_sleep
+    monkeypatch.setattr(microsoft, "asyncio", stand_in)
     graph.fail[("GET", "/inbox/messages")] = 503
     with pytest.raises(GraphError):
         await provider(graph).get_replies()
+    assert waits == [5.0]
+    assert len(graph.inbox_requests()) == 2
 
 
 @pytest.mark.asyncio

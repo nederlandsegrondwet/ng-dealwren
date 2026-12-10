@@ -138,9 +138,10 @@ def test_codecs_that_arent_mail_charsets_fall_back_to_utf8(charset):
     the text. None is a real mail charset."""
     import time
     body = b"Please unsubscribe me. " + b"9" * 300_000
-    started = time.perf_counter()
+    # CPU time, not wall time: parallel test workers must not slow the clock.
+    started = time.process_time()
     text = GmailProvider._extract_text(_part(body, f"text/plain; charset={charset}"))
-    assert time.perf_counter() - started < 1
+    assert time.process_time() - started < 1
     assert text.startswith("Please unsubscribe me.")
 
 

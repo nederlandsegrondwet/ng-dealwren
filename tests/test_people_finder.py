@@ -399,18 +399,20 @@ ADVERSARIAL = {
 def test_address_scan_is_linear_on_adversarial_pages(kind):
     import time
     html = ADVERSARIAL[kind]()
-    start = time.monotonic()
+    # CPU time, not wall time: parallel test workers must not slow the clock.
+    start = time.process_time()
     people.emails_on_page(html)
-    assert time.monotonic() - start < 1.0
+    assert time.process_time() - start < 1.0
 
 
 def test_nested_testimonials_are_bounded():
     import time
     html = "<div class='testimonial'>" * 2000 + "x" + "</div>" * 2000
-    start = time.monotonic()
+    # CPU time, not wall time: parallel test workers must not slow the clock.
+    start = time.process_time()
     people.drop_quoted(html)
     people.find_people([("https://acme.com", html)], "acme.com")
-    assert time.monotonic() - start < 1.0
+    assert time.process_time() - start < 1.0
 
 
 def test_whole_page_is_scanned_not_just_the_top():
