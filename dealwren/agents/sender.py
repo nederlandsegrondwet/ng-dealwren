@@ -23,7 +23,9 @@ from dealwren.config import (
     compliance_of, live_do_not_contact, operator_timezone, send_window_of,
 )
 from dealwren import extensions
-from dealwren.gate import autopilot_review, do_not_contact_match, pre_send_check
+from dealwren.gate import (
+    autopilot_review, do_not_contact_match, pre_send_check, sendable_email_statuses,
+)
 from dealwren.send_hooks import NO_HEADERS_HOLD, SendCheck, SendHookError, extra_headers, first_verdict
 from dealwren.send_window import in_window, next_send_time, recipient_country, recipient_zone
 from dealwren.integrations.instantly import InstantlyClient
@@ -594,6 +596,19 @@ class Sender:
             logger.warning(
                 f"Sender: {stale} email(s) were interrupted mid-send and won't be "
                 "retried. Check your Sent folder; they're under Didn't send."
+            )
+        # A draft waiting for approval that the pre-send gate would refuse
+        # (a catch-all or guessed address under the current rules) must not
+        # be offered for approval: it is withdrawn with the reason, and the
+        # person goes back to 'new' so a later verification, or turning
+        # channels.email.send_to_risky on, writes to them afresh.
+        allow_risky = getattr(self.config.channels.email, "send_to_risky", False)
+        withdrawn = await self.state.withdraw_undeliverable_drafts(
+            sendable_email_statuses(allow_risky))
+        if withdrawn:
+            logger.info(
+                f"Sender: withdrew {withdrawn} draft(s) waiting for approval whose "
+                "address isn't deliverable under your rules; they're under Didn't send."
             )
         paused = await self.state.get_setting(KILL_SWITCH_KEY)
         if paused:

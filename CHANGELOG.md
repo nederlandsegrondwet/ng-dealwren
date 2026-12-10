@@ -26,6 +26,19 @@ minor versions can still change behaviour.
 
 ### Fixed
 
+- **No more approving emails DealWren's own gate refuses.** The Writer drafted
+  a personal first email for every prospect with a verified or catch-all
+  ("risky") address and put it in the Outbox, while the pre-send gate refuses a
+  catch-all unless `channels.email.send_to_risky` is on. You approved the
+  draft, and fifteen minutes later it failed with "email_status 'risky' is not
+  deliverable". Now a prospect the gate would refuse gets no draft and no
+  model call, stays `new`, is not counted as writable by the heartbeat, and is
+  written for once the address is verified or `send_to_risky` is turned on.
+  Drafts already waiting for approval that the gate would refuse are withdrawn
+  on the next cycle with the reason ("withdrawn before approval: email_status
+  'risky' is not deliverable") under Didn't send, and the person goes back to
+  `new`. `dealwren status` says which addresses count as ready to write for.
+
 - **The Outbox shows every draft waiting.** It loaded the first 100 drafts by
   send time, and follow-ups planned days ago sort ahead of new first emails,
   so with a long queue most new first emails never appeared. It now loads the
