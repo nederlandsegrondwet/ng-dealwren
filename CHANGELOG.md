@@ -56,6 +56,37 @@ minor versions can still change behaviour.
   counting them held both steps short of done for good, and "Write first
   emails for N more contact(s)" asked for emails to people you'd excluded.
 
+- **DealWren wakes as soon as the usage limit resets.** When the Claude or Codex
+  plan was over `usage.max_daily_claude_percent`, DealWren slept a full hour
+  before checking again, even if the limit reset a few minutes later. Now it
+  wakes a minute after the window that was over the limit resets, and still
+  re-checks within the hour if that is further away. This covers Codex's
+  "out of usage" pause too: it ends when the plan's rate limits say the window
+  resets, not a fixed hour later. A reading cached before a reset no
+  longer holds work back until the cache expires.
+
+- **An expired `~/.claude/.credentials.json` no longer hides the live Claude
+  login.** The quota reader took the first token it found, and an old
+  credentials file left from an earlier install won over the macOS keychain
+  item Claude Code keeps refreshed. Anthropic answered 401 and DealWren fell
+  back to counting its own calls, so the loop could sleep for hours while the
+  plan had room. Expired tokens are now passed over for a live one.
+
+- **A Claude login error is shown, not retried blind.** A failed Claude CLI
+  call writes its error to stdout as JSON, and DealWren only read stderr, so
+  the log said `Claude exited with code 1: ` with nothing after it and an
+  expired login was retried until every attempt was used. The error now comes
+  from the JSON result when stderr is empty, so a logged-out CLI is named in
+  the log and stops at once with the hint to run `claude login`.
+
+- **A Claude pause clears itself once Claude works again.** When the Claude
+  CLI failed its isolation check, DealWren recorded a pause, and only the same
+  process could clear it. After a restart with a fixed CLI, every call
+  succeeded but the dashboard and `dealwren status` kept showing Claude as
+  paused. The first healthy check after a restart now clears a stored
+  setup pause, as it already did for Codex. A usage-limit pause still
+  running, or a pause recorded for the other provider, is left in place.
+
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
   as empty.** A refused IMAP login (a Gmail account that wants an app
   password, a changed password) was logged and then reported as "no new
