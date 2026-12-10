@@ -26,6 +26,15 @@ minor versions can still change behaviour.
 
 ### Fixed
 
+- **DealWren wakes as soon as the usage limit resets.** When the Claude or Codex
+  plan was over `usage.max_daily_claude_percent`, DealWren slept a full hour
+  before checking again, even if the limit reset a few minutes later. Now it
+  wakes a minute after the window that was over the limit resets, and still
+  re-checks within the hour if that is further away. This covers Codex's
+  "out of usage" pause too: it ends when the plan's rate limits say the window
+  resets, not a fixed hour later. A reading cached before a reset no
+  longer holds work back until the cache expires.
+
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
   as empty.** A refused IMAP login (a Gmail account that wants an app
   password, a changed password) was logged and then reported as "no new
