@@ -401,6 +401,15 @@ class Brain:
 
                 if process.returncode != 0:
                     error = stderr.decode(errors="replace").strip()
+                    if not error:
+                        # --output-format json means a failure (e.g. an
+                        # expired login) lands in stdout as JSON, not
+                        # stderr, which would otherwise look empty here and
+                        # skip the non-retryable check below.
+                        error, _ = self._parse_result_payload(
+                            stdout.decode(errors="replace").strip()
+                        )
+                        error = error.strip()
                     logger.error(
                         f"Claude exited with code {process.returncode}: {error[:300]}"
                     )

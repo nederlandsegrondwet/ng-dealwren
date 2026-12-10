@@ -42,6 +42,13 @@ minor versions can still change behaviour.
   back to counting its own calls, so the loop could sleep for hours while the
   plan had room. Expired tokens are now passed over for a live one.
 
+- **A Claude login error is shown, not retried blind.** A failed Claude CLI
+  call writes its error to stdout as JSON, and DealWren only read stderr, so
+  the log said `Claude exited with code 1: ` with nothing after it and an
+  expired login was retried until every attempt was used. The error now comes
+  from the JSON result when stderr is empty, so a logged-out CLI is named in
+  the log and stops at once with the hint to run `claude login`.
+
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
   as empty.** A refused IMAP login (a Gmail account that wants an app
   password, a changed password) was logged and then reported as "no new

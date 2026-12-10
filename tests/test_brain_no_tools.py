@@ -125,6 +125,39 @@ async def test_claude_env_drops_instruction_sources_but_keeps_login(state, monke
 
 
 @pytest.mark.asyncio
+async def test_auth_failure_in_json_stdout_is_not_retried(state, monkeypatch):
+    """``--output-format json`` puts a failed call's detail in stdout, not
+    stderr. The non-retryable (auth) check must still see it there instead
+    of logging an empty error and burning through every retry."""
+    calls = {"n": 0}
+
+    class _AuthFailProcess:
+        returncode = 1
+
+        def __init__(self, cwd):
+            self.cwd = cwd
+
+        async def communicate(self, data=None):
+            calls["n"] += 1
+            return (
+                b'{"type": "result", "is_error": true, '
+                b'"api_error_type": "authentication_error", '
+                b'"result": "Not logged in \xe2\x80\x94 Please run /login"}',
+                b"",
+            )
+
+    async def fake_exec(*cmd, **kwargs):
+        return _AuthFailProcess(kwargs["cwd"])
+
+    monkeypatch.setattr(brain_mod.asyncio, "create_subprocess_exec", fake_exec)
+
+    result = await Brain(state).think("hi", max_retries=2)
+
+    assert result == ""
+    assert calls["n"] == 1, "an auth failure must not be retried"
+
+
+@pytest.mark.asyncio
 async def test_prompt_never_appears_in_argv(state, monkeypatch):
     captured = _capture(monkeypatch)
     secret = "Reply from jane@prospect.example: our budget is $40k"
