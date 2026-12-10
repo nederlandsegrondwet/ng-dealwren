@@ -182,6 +182,28 @@ def looks_like_bounce(from_email: str, subject: str) -> bool:
     return any(m in f for m in BOUNCE_SENDERS) or any(m in s for m in BOUNCE_SUBJECTS)
 
 
+def returned_message_id(msg) -> str:
+    """The Message-ID of the email a bounce sends back. A delivery report
+    carries no In-Reply-To; it attaches the returned email, whole
+    (message/rfc822) or just its headers (text/rfc822-headers)."""
+    from email.parser import HeaderParser
+
+    for part in msg.walk():
+        kind = part.get_content_type()
+        if kind not in ("message/rfc822", "text/rfc822-headers"):
+            continue
+        try:
+            content = part.get_content()
+            if isinstance(content, str):
+                content = HeaderParser().parsestr(content)
+            found = str(content.get("Message-ID", "") or "").strip()
+        except Exception:
+            continue
+        if found:
+            return found
+    return ""
+
+
 class MailProvider(ABC):
     """A mailbox DealWren can send from and read replies out of."""
 
