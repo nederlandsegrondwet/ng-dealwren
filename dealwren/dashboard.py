@@ -4140,8 +4140,9 @@ async def get_today():
         codes = await state.get_signal_codes()
         proposed = [c for c in codes if c.get("status") == "proposed"]
         confirmed = [c for c in codes if c.get("status") == "confirmed"]
-        pending = await state.get_outbox(status="pending_review", limit=200)
-        approved = await state.get_outbox(status="approved", limit=200)
+        # Counts, not the length of a capped list: past 200 that undercounted.
+        pending = await _scalar("SELECT COUNT(*) FROM outbox WHERE status = 'pending_review'")
+        approved = await _scalar("SELECT COUNT(*) FROM outbox WHERE status = 'approved'")
         paused = await state.get_setting("sending_paused")
         counts = await state.count_prospects_by_status()
 
@@ -4161,8 +4162,8 @@ async def get_today():
             "companies": n_companies,
             "prospects": sum(counts.values()),
             "signals_confirmed": len(confirmed),
-            "outbox_pending": len(pending),
-            "outbox_approved": len(approved),
+            "outbox_pending": pending,
+            "outbox_approved": approved,
             "open_conversations": open_convos,
             "needs_human": needs_human,
             "signals_proposed": len(proposed),
@@ -4197,7 +4198,7 @@ async def get_today():
         hold = await state.current_sends_held()
         if hold:
             from dealwren.sending_mode import held_message
-            title, detail = held_message(hold, waiting=len(approved))
+            title, detail = held_message(hold, waiting=approved)
             items.append({
                 "key": "sends-held", "tone": "bad", "title": title, "detail": detail,
                 "action": "Open the log", "tab": "controls",
@@ -4328,8 +4329,8 @@ async def get_today():
         if pending:
             items.append({
                 "key": "outbox", "tone": "warn",
-                "title": (f"{len(pending)} email waiting for approval" if len(pending) == 1
-                          else f"{len(pending)} emails waiting for approval"),
+                "title": (f"{pending} email waiting for approval" if pending == 1
+                          else f"{pending} emails waiting for approval"),
                 "detail": ("Nothing sends until you approve it. Read them one at a time."
                            if _require_approval_now() else
                            "Autopilot sends the rest on its own; these wait for you. "

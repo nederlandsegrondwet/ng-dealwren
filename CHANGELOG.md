@@ -31,6 +31,12 @@ minor versions can still change behaviour.
   so with a long queue most new first emails never appeared. It now loads the
   whole queue (up to 2,000).
 
+- **Today counts every draft, not just the first 200.** Today read the
+  Outbox as a list capped at 200 and showed its length, so with more drafts
+  than that "Waiting on you", the Outbound badge and the "emails waiting for
+  approval" card all stopped at 200 while the Pipeline said the real number.
+  Today now counts them.
+
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
   as empty.** A refused IMAP login (a Gmail account that wants an app
   password, a changed password) was logged and then reported as "no new
