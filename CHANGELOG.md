@@ -26,6 +26,11 @@ minor versions can still change behaviour.
 
 ### Fixed
 
+- **The Outbox shows every draft waiting.** It loaded the first 100 drafts by
+  send time, and follow-ups planned days ago sort ahead of new first emails,
+  so with a long queue most new first emails never appeared. It now loads the
+  whole queue (up to 2,000).
+
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
   as empty.** A refused IMAP login (a Gmail account that wants an app
   password, a changed password) was logged and then reported as "no new
