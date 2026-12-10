@@ -49,6 +49,14 @@ minor versions can still change behaviour.
   from the JSON result when stderr is empty, so a logged-out CLI is named in
   the log and stops at once with the hint to run `claude login`.
 
+- **A Claude pause clears itself once Claude works again.** When the Claude
+  CLI failed its isolation check, DealWren recorded a pause, and only the same
+  process could clear it. After a restart with a fixed CLI, every call
+  succeeded but the dashboard and `dealwren status` kept showing Claude as
+  paused. The first healthy check after a restart now clears a stored
+  setup pause, as it already did for Codex. A usage-limit pause still
+  running, or a pause recorded for the other provider, is left in place.
+
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
   as empty.** A refused IMAP login (a Gmail account that wants an app
   password, a changed password) was logged and then reported as "no new
