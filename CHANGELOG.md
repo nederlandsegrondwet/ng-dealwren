@@ -26,6 +26,16 @@ minor versions can still change behaviour.
 
 ### Fixed
 
+- **A bounce you already deleted still counts (Gmail)** (from upstream Sellbird
+  #332). Reading "Delivery Status Notification (Failure)" on your phone and
+  deleting it put the notice in the trash before DealWren's next cycle, and the
+  inbox read skips the trash: the address stayed deliverable, the follow-ups
+  kept going out, and the bounce never reached the kill-switch count. Gmail now
+  also lists the week's bounce notices from the trash and spam on every read
+  (one request; nothing is read twice), and a bounce the history read finds
+  counts whatever labels it carries now. Ordinary trashed or spam mail is still
+  ignored, and your own sent mail is never a bounce. Microsoft 365 and IMAP
+  still see only bounces left in the inbox.
 - **A Gmail rate limit no longer costs a whole cycle's sending** (from upstream
   Sellbird #354). Gmail answers a client reading too fast with 429, a 5xx, or
   a 403 saying the per-user quota is spent. None were retried, so one of them
