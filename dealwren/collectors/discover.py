@@ -1022,6 +1022,19 @@ class TinyFish(DiscoveryProvider):
         return out
 
 
+def _overpass_fault(body: str) -> str:
+    """A short reason from an Overpass error page, for the log line.
+
+    A mirror whose database is unmounted answers 200 with an OSM3S HTML
+    error page. Its useful part is the "Error: ..." line; anything else is
+    reported as its opening text so the log still says something.
+    """
+    text = re.sub(r"<[^>]+>", " ", body or "")
+    text = re.sub(r"\s+", " ", text).strip()
+    hit = re.search(r"[Ee]rror:?\s*(.{3,120}?)(?:\.|$)", text)
+    return (hit.group(1) if hit else text[:120]) or "empty response"
+
+
 class OpenStreetMap(DiscoveryProvider):
     """Genuinely free, no account, no key. Honest about what that costs you.
 
@@ -1116,6 +1129,31 @@ class OpenStreetMap(DiscoveryProvider):
         "panader": ['shop=bakery'],
         "clinica": ['amenity=clinic'],
         "clínica": ['amenity=clinic'],
+        # Real estate and the professions around a property deal. OSM carries
+        # these under office=* tags that were already well populated; they were
+        # simply never mapped here, so every real-estate search failed with
+        # "no category" even though Overpass could answer it.
+        "estate agent": ['office=estate_agent'],
+        "real estate": ['office=estate_agent'],
+        "inmobiliaria": ['office=estate_agent'],
+        "imobiliaria": ['office=estate_agent'],
+        "imobiliária": ['office=estate_agent'],
+        "bienes raices": ['office=estate_agent'],
+        "bienes raíces": ['office=estate_agent'],
+        "corredor inmobiliario": ['office=estate_agent'],
+        "property management": ['office=property_management'],
+        "administracion de propiedades": ['office=property_management'],
+        "notar": ['office=notary'],
+        "escriban": ['office=notary'],
+        "financial advisor": ['office=financial_advisor'],
+        "wealth management": ['office=financial_advisor'],
+        "family office": ['office=financial_advisor'],
+        "asesor patrimonial": ['office=financial_advisor'],
+        "constructora": ['office=construction_company', 'craft=builder'],
+        "desarrolladora": ['office=construction_company'],
+        "estudio juridico": ['office=lawyer'],
+        "estudio jurídico": ['office=lawyer'],
+        "abogado": ['office=lawyer'],
     }
 
     def _tags(self, term: str) -> list[str]:
@@ -1162,6 +1200,7 @@ class OpenStreetMap(DiscoveryProvider):
         headers = {"User-Agent": "DealWren/0.1 (open-source sales agent; "
                                  "github.com/nederlandsegrondwet/ng-dealwren)"}
         r = None
+        payload = None
         for i, endpoint in enumerate(self.ENDPOINTS):
             if i:
                 await asyncio.sleep(self.BACKOFF)
@@ -1171,22 +1210,41 @@ class OpenStreetMap(DiscoveryProvider):
                                       timeout=self.HTTP_TIMEOUT)
             except httpx.HTTPError as e:
                 logger.warning("osm: %s unreachable (%s)", endpoint, e)
+                r = None
                 continue
-            if r.status_code not in self.RETRY_STATUSES:
-                break
-            logger.warning("osm: %s is throttling or down (%s) — trying the "
-                           "next mirror", endpoint, r.status_code)
+            if r.status_code in self.RETRY_STATUSES:
+                logger.warning("osm: %s is throttling or down (%s) — trying the "
+                               "next mirror", endpoint, r.status_code)
+                r = None
+                continue
+            # A mirror whose database is unmounted still answers 200, with an
+            # OSM3S error page instead of JSON. Checking the status alone
+            # accepted that mirror, broke out of the walk, and then died on
+            # the JSON parse — so one broken mirror hid every healthy one
+            # behind it. Read the body here and let an unreadable one fall
+            # through to the next mirror, as a 503 already does.
+            if r.is_success:
+                try:
+                    payload = r.json()
+                except ValueError:
+                    logger.warning("osm: %s answered %s but not with JSON (%s) "
+                                   "— trying the next mirror", endpoint,
+                                   r.status_code, _overpass_fault(r.text))
+                    r = None
+                    continue
+            break
         else:
             raise RuntimeError(
-                "Every public Overpass mirror is unavailable or throttling "
-                "right now. This is free volunteer infrastructure — wait a few "
-                "minutes and re-run, or use a paid provider for bulk work.")
+                "Every public Overpass mirror is unavailable, throttling or "
+                "serving errors right now. This is free volunteer "
+                "infrastructure — wait a few minutes and re-run, or use a "
+                "paid provider for bulk work.")
         if r is None:
             raise RuntimeError("Could not reach any Overpass mirror.")
-        r.raise_for_status()
+        r.raise_for_status()   # a non-retryable 4xx is our query's fault
 
         out = []
-        for el in r.json().get("elements") or []:
+        for el in (payload or {}).get("elements") or []:
             tags = el.get("tags") or {}
             name = tags.get("name") or ""
             if not name:

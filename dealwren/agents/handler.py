@@ -1296,7 +1296,7 @@ class Handler:
                     pass
                 elif msg.body.strip():
                     await self._process_reply(
-                        msg.from_email,
+                        await self._who_replied(msg),
                         msg.body.strip(),
                         reply_uuid="",
                         reply_meta={
@@ -1332,8 +1332,28 @@ class Handler:
             provider.confirm_read()
         return complete
 
+    async def _who_replied(self, msg) -> str:
+        """The address a reply belongs to: its sender, or, when nobody has
+        that address, the person the answered email went to. People answer
+        from another mailbox (a personal Gmail, the owner's phone) and the
+        reply still names, in In-Reply-To, the email DealWren sent."""
+        if await self.state.get_prospect_by_email(msg.from_email):
+            return msg.from_email
+        for ref in (msg.in_reply_to or "").split():
+            item = await self.state.find_outbox_by_message_id(ref)
+            prospect = await self.state.get_prospect(item["prospect_id"]) if item else None
+            if prospect and prospect.email:
+                logger.info(f"Handler: a reply from {msg.from_email} answers the email "
+                            f"sent to {prospect.email}.")
+                return prospect.email
+        return msg.from_email
+
     async def _handle_bounce(self, msg):
         """A bounce is a data bug AND a reputation threat. Fix both."""
+        # A delay notice means the server is still retrying: not a bounce.
+        if "(delay)" in (msg.subject or "").lower():
+            logger.info(f"Handler: delivery delay notice ignored ({msg.subject[:60]}).")
+            return
         outbox_item = await self.state.find_outbox_by_message_id(msg.in_reply_to)
         prospect = None
         if outbox_item:
@@ -1352,10 +1372,13 @@ class Handler:
                 f"cancelled {cancelled} queued email(s)."
             )
         else:
+            # Not one of DealWren's emails (warmup traffic, the user's own
+            # mail): it says nothing about list quality, so it doesn't count.
             logger.warning(
                 f"Handler: bounce received ({msg.subject[:60]}) but couldn't "
-                "match it to a sent email."
+                "match it to a sent email; not counted toward the bounce rate."
             )
+            return
 
         bounces = await self.state.increment_setting(BOUNCE_COUNT_KEY)
         total_sent = await self.state.count_outbox_sent()

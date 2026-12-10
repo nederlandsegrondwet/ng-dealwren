@@ -14,10 +14,12 @@ Google Postmaster Tools. DealWren's outbox pacing + kill switches handle the
 rest.
 """
 
+import asyncio
 import base64
 import codecs
 import json
 import logging
+import random
 import time
 import webbrowser
 from collections.abc import Callable
@@ -50,10 +52,30 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 SCOPE = "https://www.googleapis.com/auth/gmail.modify"
 LOOPBACK_PORT = 8765
 MAX_INBOX_PAGES = 40
+
+# Gmail answers a client that asks too fast with 429, a 5xx, or a 403 whose
+# body says the per-user quota is spent. None of those mean the request was
+# wrong: Google's own guidance is to retry them with exponential backoff.
+# Without this, one such answer aborted the whole 7-day inbox read, and a
+# read that can't finish blocks the heartbeat's send phase for that cycle.
+MAX_RETRIES = 4
+BASE_BACKOFF = 1.0      # seconds, doubled each attempt
+MAX_BACKOFF = 32.0
 # A full 7-day read runs at least this often, whatever the history says.
 FULL_READ_EVERY_SECONDS = 24 * 3600
-# Labels that mean "not a reply to handle".
-_NOT_REPLIES = frozenset({"SENT", "DRAFT", "SPAM", "TRASH"})
+# Labels that mean "not a reply to handle". Own mail and drafts never are,
+# whatever else they carry; spam and trash aren't either, except for a
+# bounce notice (see BOUNCE_QUERY).
+_OWN_MAIL = frozenset({"SENT", "DRAFT"})
+_NOT_REPLIES = _OWN_MAIL | {"SPAM", "TRASH"}
+WEEK_QUERY = "in:inbox -from:me newer_than:7d"
+# Bounce notices from the last week, wherever they are now. People read
+# "Delivery Status Notification (Failure)" on their phone and delete it
+# within minutes, so by DealWren's next cycle it is in the trash: the inbox
+# read never sees it, and the bounce goes uncounted (the address stays
+# deliverable and the follow-ups keep going out). This listing is read with
+# includeSpamTrash, so it finds the notice there too.
+BOUNCE_QUERY = "(from:mailer-daemon OR from:postmaster) newer_than:7d"
 # Codecs Python accepts that are no real mail charset (see _extract_text).
 _NOT_MAIL_CHARSETS = frozenset({"punycode", "idna", "utf_7", "unicode_escape", "raw_unicode_escape"})
 MAX_DECODE_BYTES = 200_000
@@ -73,6 +95,11 @@ def _entry_id(entry, page: int) -> str:
 
 
 TIMEOUT = httpx.Timeout(connect=10.0, read=30.0, write=30.0, pool=10.0)
+
+
+def _page_size(limit) -> int:
+    """A /messages page size Gmail accepts (1 to 500)."""
+    return max(1, min(500, int(limit)))
 
 
 def _load_token() -> dict | None:
@@ -95,6 +122,35 @@ def _save_token(data: dict):
         token_file.chmod(0o600)
     except OSError:
         pass
+
+
+def _rate_limited(resp) -> bool:
+    """Is this Gmail asking the client to slow down, rather than refusing it?
+
+    429 and the 5xx family always are. A 403 usually means "not allowed",
+    but Gmail also returns it when a per-user quota is spent, and that one
+    is retryable — so the body decides.
+    """
+    if resp.status_code == 429 or 500 <= resp.status_code < 600:
+        return True
+    if resp.status_code != 403:
+        return False
+    body = resp.text[:2000].lower()
+    return any(s in body for s in
+               ("ratelimitexceeded", "quota exceeded", "user-rate limit"))
+
+
+def _retry_delay(attempt: int, retry_after=None) -> float:
+    """Seconds to wait before attempt ``attempt`` + 1, Retry-After winning.
+
+    Jittered so several waiting requests don't all come back at once.
+    """
+    if retry_after:
+        try:
+            return max(0.0, min(MAX_BACKOFF, float(retry_after)))
+        except (TypeError, ValueError):
+            pass
+    return min(MAX_BACKOFF, BASE_BACKOFF * (2 ** attempt) * (0.5 + random.random()))
 
 
 class GmailProvider(MailProvider):
@@ -196,23 +252,38 @@ class GmailProvider(MailProvider):
         return self._access_token or None
 
     async def _request(
-        self, method: str, path: str, *, sending: bool = False, not_found=None, **kwargs
+        self, method: str, path: str, *, sending: bool = False, not_found=None,
+        retry: bool = True, **kwargs
     ):
         token = await self._token()
         if not token:
             return None
         headers = {"Authorization": f"Bearer {token}"}
-        try:
-            async with self._client() as client:
-                resp = await client.request(
-                    method, f"{API_BASE}{path}", headers=headers, **kwargs
-                )
-        except httpx.HTTPError as e:
-            logger.error(f"Gmail request failed ({path}): {e}")
-            if sending:
-                # The request may have reached Gmail before the connection failed.
-                raise RuntimeError("Gmail send outcome is unknown") from e
-            return None
+        url = f"{API_BASE}{path}"
+        # A rate limit or a transport hiccup is retried with backoff, but
+        # never on a send: a send whose outcome is unknown must stay one
+        # failed send, not become two delivered emails.
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                async with self._client() as client:
+                    resp = await client.request(method, url, headers=headers, **kwargs)
+            except httpx.HTTPError as e:
+                if sending:
+                    # The request may have reached Gmail before the connection failed.
+                    raise RuntimeError("Gmail send outcome is unknown") from e
+                if retry and attempt < MAX_RETRIES:
+                    await asyncio.sleep(_retry_delay(attempt))
+                    continue
+                logger.error(f"Gmail request failed ({path}): {e}")
+                return None
+            if not retry or sending or attempt >= MAX_RETRIES or not _rate_limited(resp):
+                break
+            delay = _retry_delay(attempt, resp.headers.get("Retry-After"))
+            logger.info(
+                f"Gmail asked us to slow down on {path} ({resp.status_code}); "
+                f"retrying in {delay:.1f}s, attempt {attempt + 1} of {MAX_RETRIES}"
+            )
+            await asyncio.sleep(delay)
         if sending and not (200 <= resp.status_code < 300
                             or 400 <= resp.status_code < 500):
             raise RuntimeError("Gmail send outcome is unknown")
@@ -276,6 +347,9 @@ class GmailProvider(MailProvider):
                 meta = await self._request(
                     "GET", f"/messages/{gmail_id}",
                     params={"format": "metadata", "metadataHeaders": "Message-ID"},
+                    # Best-effort: the send already succeeded, so don't make
+                    # the send loop wait out a backoff for a nice-to-have.
+                    retry=False,
                 )
             except Exception:
                 # Sending already succeeded; optional metadata cannot undo it.
@@ -316,16 +390,22 @@ class GmailProvider(MailProvider):
             changed = await self._read_history(self._history_id)
             if changed is not None:
                 messages, marker = changed
+                have = {m.provider_id for m in messages}
                 verified = False
                 if self._verify_week:
                     # The full read listed through Gmail search, which can lag
                     # new mail by seconds: a reply just under the marker could
                     # be in neither read. A cycle later the index has caught
                     # up, so the first history read lists the week once more.
-                    have = {m.provider_id for m in messages}
                     messages = messages + [m for m in await self._read_week(limit, prune=False)
                                            if m.provider_id not in have]
                     verified = True
+                else:
+                    # History is filtered to the inbox, so a bounce notice
+                    # the user has already trashed may not be in it. The
+                    # trash and spam are checked for bounces every cycle
+                    # (one request: the ids are cached once read).
+                    messages = messages + await self._read_bounces(_page_size(limit), have)
                 self._pending = (marker, False, verified)
                 return messages
             logger.info("Gmail: the history marker has expired; reading the last week in full.")
@@ -433,59 +513,99 @@ class GmailProvider(MailProvider):
             if got is _GONE:
                 continue
             msg, labels = got
-            # DealWren's own mail and drafts aren't replies; a message added
-            # outside the inbox counts once it's moved in (labelsAdded).
+            if labels & _OWN_MAIL:
+                # DealWren's own mail and drafts aren't replies.
+                continue
+            if msg and msg.is_bounce:
+                # A bounce counts wherever it is now, the trash included:
+                # the user may have read and deleted it before this cycle.
+                out.append(msg)
+                continue
+            # Trashed or spam mail isn't a reply; a message added outside
+            # the inbox counts once it's moved in (labelsAdded).
             if labels & _NOT_REPLIES or (not moved_in and "INBOX" not in labels):
                 continue
             if msg:
                 out.append(msg)
         return out, str(marker)
 
-    async def _read_week(self, limit: int, prune: bool = True) -> list[InboundMessage]:
-        """The complete 7-day inbox, or raise. ``limit`` is a page size,
-        not a cap: a reply beyond the first page must still stop its
-        follow-ups. Bounded like the Graph provider (MAX_INBOX_PAGES of
-        Gmail's largest pages, which are ids only), never partial."""
-        params = {"q": "in:inbox -from:me newer_than:7d",
-                  "maxResults": max(1, min(500, int(limit)))}
-        out = []
-        seen_ids = set()
+    async def _list_ids(self, params: dict, what: str):
+        """Yield (page, message id) for every message a /messages listing
+        matches, following every page, or raise. Bounded (MAX_INBOX_PAGES of
+        Gmail's largest pages, which are ids only) and never partial: a
+        listing that can't be finished raises rather than returning what it
+        had, since a reply or bounce on a later page must still count."""
+        params = dict(params)
         seen_tokens = set()
         for page in range(1, MAX_INBOX_PAGES + 1):
             listing = await self._request("GET", "/messages", params=dict(params))
             if not isinstance(listing, dict):
-                raise GmailError(f"inbox page {page}: could not read messages")
+                raise GmailError(f"{what} page {page}: could not read messages")
             # Gmail omits 'messages' when a successful query has no matches.
             messages = listing.get("messages", [])
             if not isinstance(messages, list):
-                raise GmailError(f"inbox page {page}: messages is not a list")
+                raise GmailError(f"{what} page {page}: messages is not a list")
             for stub in messages:
                 msg_id = stub.get("id") if isinstance(stub, dict) else None
                 if not isinstance(msg_id, str) or not msg_id:
-                    raise GmailError(f"inbox page {page}: message has no id")
-                if msg_id in seen_ids:
-                    continue
-                seen_ids.add(msg_id)
-                got = await self._fetch(msg_id, f"inbox page {page}")
-                if got is _GONE:          # deleted since the listing
-                    continue
-                if got[0]:
-                    out.append(got[0])
+                    raise GmailError(f"{what} page {page}: message has no id")
+                yield page, msg_id
             token = listing.get("nextPageToken")
             if token is None:
-                # A complete read: forget what has left the week's window
-                # (not on a recheck, which shouldn't drop what history fetched).
-                if prune:
-                    self._read_cache = {k: v for k, v in self._read_cache.items() if k in seen_ids}
-                    self._label_cache = {k: v for k, v in self._label_cache.items() if k in seen_ids}
-                return out
+                return
             if not isinstance(token, str) or not token or token in seen_tokens:
-                raise GmailError(f"inbox page {page}: invalid or repeated nextPageToken")
+                raise GmailError(f"{what} page {page}: invalid or repeated nextPageToken")
             seen_tokens.add(token)
             params["pageToken"] = token
         raise GmailError(
-            f"inbox has more than {MAX_INBOX_PAGES} pages; refusing a partial read"
+            f"{what} has more than {MAX_INBOX_PAGES} pages; refusing a partial read"
         )
+
+    async def _read_week(self, limit: int, prune: bool = True) -> list[InboundMessage]:
+        """The complete 7-day inbox, plus the week's bounce notices wherever
+        they are now, or raise. ``limit`` is a page size, not a cap: a reply
+        beyond the first page must still stop its follow-ups."""
+        page_size = _page_size(limit)
+        out = []
+        seen_ids = set()
+        async for page, msg_id in self._list_ids(
+                {"q": WEEK_QUERY, "maxResults": page_size}, "inbox"):
+            if msg_id in seen_ids:
+                continue
+            seen_ids.add(msg_id)
+            got = await self._fetch(msg_id, f"inbox page {page}")
+            if got is _GONE:          # deleted since the listing
+                continue
+            if got[0]:
+                out.append(got[0])
+        out.extend(await self._read_bounces(page_size, seen_ids))
+        if prune:
+            # A complete read: forget what has left the week's window
+            # (not on a recheck, which shouldn't drop what history fetched).
+            self._read_cache = {k: v for k, v in self._read_cache.items() if k in seen_ids}
+            self._label_cache = {k: v for k, v in self._label_cache.items() if k in seen_ids}
+        return out
+
+    async def _read_bounces(self, page_size: int, seen_ids: set) -> list[InboundMessage]:
+        """The week's bounce notices that ``seen_ids`` doesn't already hold,
+        from the trash and spam as well as the inbox, or raise. Only what
+        looks like a bounce is returned (BOUNCE_QUERY matches the sender,
+        looks_like_bounce decides), never own mail or drafts, so an ordinary
+        trashed or spam message stays ignored. Adds what it read to
+        ``seen_ids``."""
+        out = []
+        params = {"q": BOUNCE_QUERY, "maxResults": page_size, "includeSpamTrash": "true"}
+        async for page, msg_id in self._list_ids(params, "bounces"):
+            if msg_id in seen_ids:
+                continue
+            seen_ids.add(msg_id)
+            got = await self._fetch(msg_id, f"bounces page {page}")
+            if got is _GONE:
+                continue
+            msg, labels = got
+            if msg and msg.is_bounce and not labels & _OWN_MAIL:
+                out.append(msg)
+        return out
 
     @staticmethod
     def _parse_message(data: dict) -> InboundMessage | None:

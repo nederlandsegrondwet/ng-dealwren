@@ -31,6 +31,7 @@ from dealwren.integrations.mail_provider import (
     SendResult,
     identity_from_config,
     looks_like_bounce,
+    returned_message_id,
 )
 from dealwren.integrations.signature import SignatureError, load_signature, set_body
 
@@ -220,16 +221,21 @@ class SmtpImapProvider(MailProvider):
             pass
 
         message_id = str(msg.get("Message-ID", "")).strip()
+        in_reply_to = str(msg.get("In-Reply-To", "")).strip()
+        is_bounce = looks_like_bounce(from_email, subject)
+        if is_bounce and not in_reply_to:
+            # Which email bounced: the report attaches it.
+            in_reply_to = returned_message_id(msg)
         return InboundMessage(
             provider_id=message_id or f"{from_email}:{subject}",
             from_email=from_email,
             subject=subject,
             body=(body or "")[:5000],
             message_id=message_id,
-            in_reply_to=str(msg.get("In-Reply-To", "")).strip(),
+            in_reply_to=in_reply_to,
             thread_ref=str(msg.get("In-Reply-To", "")).strip(),
             date=str(msg.get("Date", "")),
-            is_bounce=looks_like_bounce(from_email, subject),
+            is_bounce=is_bounce,
             # Hosted H7: what tells an automatic reply from a person's.
             headers={name.lower(): str(msg.get(name, "")) for name in _AUTO_REPLY_HEADERS
                      if msg.get(name)},

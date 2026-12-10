@@ -87,6 +87,50 @@ minor versions can still change behaviour.
   setup pause, as it already did for Codex. A usage-limit pause still
   running, or a pause recorded for the other provider, is left in place.
 
+- **A bounce you already deleted still counts (Gmail)** (from upstream Sellbird
+  #332). Reading "Delivery Status Notification (Failure)" on your phone and
+  deleting it put the notice in the trash before DealWren's next cycle, and the
+  inbox read skips the trash: the address stayed deliverable, the follow-ups
+  kept going out, and the bounce never reached the kill-switch count. Gmail now
+  also lists the week's bounce notices from the trash and spam on every read
+  (one request; nothing is read twice), and a bounce the history read finds
+  counts whatever labels it carries now. Ordinary trashed or spam mail is still
+  ignored, and your own sent mail is never a bounce. Microsoft 365 and IMAP
+  still see only bounces left in the inbox.
+- **A Gmail rate limit no longer costs a whole cycle's sending** (from upstream
+  Sellbird #354). Gmail answers a client reading too fast with 429, a 5xx, or
+  a 403 saying the per-user quota is spent. None were retried, so one of them
+  aborted the 7-day inbox read, which held the send phase for that cycle. Those
+  answers are now retried with jittered exponential backoff (to a 32s ceiling,
+  four attempts), honouring `Retry-After`. A 403 that is a real refusal still
+  fails at once, a send is never retried, and the optional Message-ID lookup
+  after a send never waits out a backoff.
+- **One broken Overpass mirror no longer hides the healthy ones** (from
+  upstream Sellbird #354). A mirror answering 200 with an error page instead of
+  JSON now falls through to the next mirror, as a 503 does.
+- **OpenStreetMap discovery knows real-estate searches** (from upstream
+  Sellbird #354): estate agents, property management, notaries, financial
+  advisors, construction companies and law firms, including the Spanish and
+  Portuguese terms.
+- **A reply from another address stops that person's follow-ups** (from
+  upstream Sellbird #335). Replies were matched to a person by the sender's
+  address only, so someone written to at info@ who answered from a personal
+  mailbox was "not found": an opt-out was dropped, and their next email still
+  went out. A reply whose sender nobody has now belongs to the person the
+  email it answers (In-Reply-To) went to.
+- **An IMAP bounce with no In-Reply-To finds the email it returns** (from
+  upstream Sellbird #335). Delivery reports from relays carry no In-Reply-To,
+  so the bounce couldn't be matched to a sent email and the address stayed
+  live. The returned email attached to the report (whole, or its headers) now
+  names the send that bounced.
+- **Warmup bounces no longer pause sending** (from upstream Sellbird #360).
+  The bounce-rate kill switch counted every bounce notice in the inbox,
+  including ones for warmup-service mail and Gmail's "Delivery Status
+  Notification (Delay)" retries, so a warmed-up mailbox could pause itself with
+  none of DealWren's own emails bounced. Now only a bounce matched to an email
+  DealWren sent counts, and a delay notice is ignored (the server is still
+  retrying). If sending was paused this way, `dealwren sending resume` resets
+  the counter.
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
   as empty.** A refused IMAP login (a Gmail account that wants an app
   password, a changed password) was logged and then reported as "no new
