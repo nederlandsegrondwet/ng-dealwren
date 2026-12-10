@@ -22,6 +22,15 @@ minor versions can still change behaviour.
 - Removed the `harvey` command, the upstream Contributor License Agreement
   and its workflow, links to the upstream maintainer's X account and hosted
   service, and the upstream affiliate link (TrulyInbox is linked plainly).
+- **One command installs DealWren.** `scripts/install.sh` (macOS and Linux)
+  finds Python 3.11 to 3.13, makes `.venv`, installs DealWren and, with
+  `--browser` or on your yes, Playwright's Chromium. It is safe to run again.
+  It prefers ready-made packages, so on an Intel Mac it installs the last
+  `cryptography` with one instead of trying to compile a newer one.
+- **Python 3.14 and newer are refused at install time.** Some dependencies
+  have no ready-made packages for them yet, so pip tried to compile them and
+  failed. `requires-python` is now `>=3.11,<3.14`, and importing DealWren on
+  a newer Python warns and names the fix.
 
 
 ### Fixed
@@ -131,6 +140,11 @@ minor versions can still change behaviour.
   DealWren sent counts, and a delay notice is ignored (the server is still
   retrying). If sending was paused this way, `dealwren sending resume` resets
   the counter.
+
+- **The Docker image builds again** (from upstream sellbird#374).
+  `playwright install` stopped with `libatomic.so.1: cannot open shared object
+  file`: the Node runtime bundled with current Playwright needs `libatomic1`,
+  which the `python:3.12-slim` base lacks. The Dockerfile now installs it.
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
   as empty.** A refused IMAP login (a Gmail account that wants an app
   password, a changed password) was logged and then reported as "no new

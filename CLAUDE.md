@@ -67,11 +67,15 @@ Walk through these steps conversationally. Ask one thing at a time. Don't overwh
 ### Step 1: Install Dependencies
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate && pip install -e .
+scripts/install.sh --browser && source .venv/bin/activate
 ```
 
-Then install the browser for LinkedIn prospecting:
+The script finds Python 3.11 to 3.13, makes `.venv`, installs DealWren and the Chromium browser for LinkedIn prospecting. It is safe to run again. Leave out `--browser` if the user doesn't want LinkedIn prospecting. If it finds no usable Python, it says what to install: relay that to the user. Don't use a bare `python3`: on macOS it is often 3.9, and the newest Pythons are too new.
+
+If the script can't run, install by hand with a Python 3.11 to 3.13:
 ```bash
+python3.13 -m venv .venv && source .venv/bin/activate
+pip install --prefer-binary -e .
 python -m playwright install chromium
 ```
 

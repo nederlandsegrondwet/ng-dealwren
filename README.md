@@ -104,7 +104,7 @@ How the loop, the budget and the isolation work: [How DealWren works](docs/how-i
 
 You need:
 
-- **Python 3.11 or newer.** macOS ships 3.9, so run `brew install python@3.13` first if `python3 --version` says so.
+- **Python 3.11, 3.12 or 3.13.** macOS ships 3.9, and the newest Pythons are too new for some dependencies. `scripts/install.sh` finds a good one for you, or tells you what to install (`brew install python@3.13` on a Mac).
 - **Claude Pro or Max** with the CLI signed in (`claude login`), or a **ChatGPT plan with the Codex CLI** ([Codex setup](docs/codex.md)).
 - **A mailbox to send from**, ideally Google Workspace on a separate sending domain. [Microsoft 365](docs/microsoft365.md) and SMTP work too.
 - **Warmup on that mailbox.** We recommend [TrulyInbox](https://trulyinbox.com/): it warms a new mailbox before cold email and keeps it out of spam after, and DealWren reads its inbox rate to tell you when you're ready.
@@ -116,7 +116,7 @@ Finding businesses and people is free: businesses come from OpenStreetMap, peopl
 
 ```bash
 git clone https://github.com/nederlandsegrondwet/ng-dealwren.git
-cd dealwren
+cd ng-dealwren
 claude
 ```
 
@@ -125,8 +125,9 @@ Then say **"set up DealWren for me"**. The repo's `CLAUDE.md` turns Claude Code 
 ### Or do it yourself
 
 ```bash
-# 1. Install. Use python3.13, not python3: on macOS bare python3 is 3.9.
-python3.13 -m venv .venv && source .venv/bin/activate && pip install -e .
+# 1. Install. The script finds Python 3.11 to 3.13, makes .venv and installs into it.
+scripts/install.sh
+source .venv/bin/activate
 
 # 2. Add credentials. Every variable is documented inline.
 cp .env.example .env && $EDITOR .env
@@ -144,6 +145,15 @@ dealwren discover
 dealwren dashboard          # prints a private link to http://127.0.0.1:5555
 dealwren run
 ```
+
+The script is safe to run again. Add `--browser` to install the Chromium that LinkedIn prospecting uses, or `--help` for the other options. To install by hand instead, use a Python 3.11 to 3.13:
+
+```bash
+python3.13 -m venv .venv && source .venv/bin/activate
+pip install --prefer-binary -e .
+```
+
+`--prefer-binary` matters on Intel Macs: it takes the newest ready-made `cryptography` instead of trying to compile a newer one.
 
 On Linux you can also [run it with Docker](docs/docker.md).
 
