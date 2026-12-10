@@ -37,6 +37,12 @@ minor versions can still change behaviour.
   approval" card all stopped at 200 while the Pipeline said the real number.
   Today now counts them.
 
+- **The Today pipeline's email steps can finish.** "Check emails are real"
+  and "Write first emails" no longer count people marked not relevant or
+  opted out. Someone you ruled out is never checked or written to again, so
+  counting them held both steps short of done for good, and "Write first
+  emails for N more contact(s)" asked for emails to people you'd excluded.
+
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
   as empty.** A refused IMAP login (a Gmail account that wants an app
   password, a changed password) was logged and then reported as "no new
