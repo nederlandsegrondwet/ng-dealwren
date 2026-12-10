@@ -3,9 +3,9 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sellbird"
+name = "dealwren"
 version = "0.5.0"
-description = "Sellbird: the open-source outreach platform. Finds companies and the people who decide, writes personal cold email, sends it and handles replies."
+description = "DealWren: the open-source outreach platform. Finds companies and the people who decide, writes personal cold email, sends it and handles replies."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-only"
@@ -29,7 +29,7 @@ dependencies = [
     "aiosmtplib>=5.1.3,<6",
     "aiosqlite>=0.19,<1",
     "keyring>=25,<26",
-    # The menu-bar app (sellbird tray): macOS and Windows only.
+    # The menu-bar app (dealwren tray): macOS and Windows only.
     'pystray>=0.19.5,<0.20; sys_platform == "darwin" or sys_platform == "win32"',
     'Pillow>=10,<12; sys_platform == "darwin" or sys_platform == "win32"',
     "pydantic>=2.5,<3",
@@ -46,24 +46,22 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ethanplusai/sellbird"
-Issues = "https://github.com/ethanplusai/sellbird/issues"
-Changelog = "https://github.com/ethanplusai/sellbird/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/nederlandsegrondwet/ng-dealwren"
+Issues = "https://github.com/nederlandsegrondwet/ng-dealwren/issues"
+Changelog = "https://github.com/nederlandsegrondwet/ng-dealwren/blob/main/CHANGELOG.md"
 
 [project.scripts]
-sellbird = "sellbird.cli:main"
-# The old name, kept for a while so existing installs keep working (harvey/).
-harvey = "harvey.cli:main"
+dealwren = "dealwren.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["sellbird*", "harvey*"]
+include = ["dealwren*"]
 
 # The editable defaults an installed app seeds its home folder from
-# (sellbird/home.py). They land in <prefix>/share/sellbird.
+# (dealwren/home.py). They land in <prefix>/share/dealwren.
 [tool.setuptools]
-data-files = {"share/sellbird" = ["sellbird.yaml", ".env.example"], "share/sellbird/prompts" = ["prompts/*.md"], "share/sellbird/skills" = ["skills/*.md"]}
+data-files = {"share/dealwren" = ["dealwren.yaml", ".env.example"], "share/dealwren/prompts" = ["prompts/*.md"], "share/dealwren/skills" = ["skills/*.md"]}
 
 # The dashboard's HTML/CSS/JS are real files served from disk, and its fonts
 # are vendored so a local tool renders correctly with the network off.
 [tool.setuptools.package-data]
-sellbird = ["web/*", "web/fonts/*"]
+dealwren = ["web/*", "web/fonts/*"]

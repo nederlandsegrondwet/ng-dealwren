@@ -11,12 +11,12 @@ import tempfile
 import pytest
 import pytest_asyncio
 
-from sellbird import pipeline as P
-from sellbird.collectors import discover as D
-from sellbird.config import load_config
-from sellbird.models import Company
-from sellbird.signals import SIGNAL_CATALOG, seed_signal_catalog
-from sellbird.state import StateManager
+from dealwren import pipeline as P
+from dealwren.collectors import discover as D
+from dealwren.config import load_config
+from dealwren.models import Company
+from dealwren.signals import SIGNAL_CATALOG, seed_signal_catalog
+from dealwren.state import StateManager
 
 
 @pytest_asyncio.fixture
@@ -118,7 +118,7 @@ def chain(monkeypatch):
                     collector="profile", value_text="wordpress")
             return len(companies), "run-x"
 
-        monkeypatch.setattr("sellbird.collectors.profile.profile_companies",
+        monkeypatch.setattr("dealwren.collectors.profile.profile_companies",
                             fake_profile)
         return seen
 
@@ -194,7 +194,7 @@ async def test_a_failing_profile_stage_does_not_lose_the_discovery(
 
     async def boom(state, companies, **_):
         raise RuntimeError("network gone")
-    monkeypatch.setattr("sellbird.collectors.profile.profile_companies", boom)
+    monkeypatch.setattr("dealwren.collectors.profile.profile_companies", boom)
 
     report = await P.run_prospecting(state, config, "fake",
                                      [D.DiscoveryQuery(term="roofer")])

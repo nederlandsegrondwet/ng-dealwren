@@ -1,7 +1,7 @@
 """The dashboard's Feedback buttons reach the Writer.
 
 Campaign feedback is guidance for every email written next; feedback on a
-contact is used when Sellbird writes to that contact. Before this, the notes
+contact is used when DealWren writes to that contact. Before this, the notes
 were stored and nothing read them.
 """
 
@@ -10,10 +10,10 @@ from types import SimpleNamespace
 import pytest
 import pytest_asyncio
 
-from sellbird.agents.writer import Writer
-from sellbird.models.campaign import Campaign
-from sellbird.models.prospect import Prospect
-from sellbird.state import StateManager
+from dealwren.agents.writer import Writer
+from dealwren.models.campaign import Campaign
+from dealwren.models.prospect import Prospect
+from dealwren.state import StateManager
 
 SEQ = [{"step": 1, "subject": "quick one", "body": "Hi {{first_name}}, who answers at {{company}}?",
         "delay_days": 0}]

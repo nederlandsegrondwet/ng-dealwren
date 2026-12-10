@@ -7,9 +7,9 @@ import os
 import pytest
 import pytest_asyncio
 
-from sellbird.state import StateManager
-from sellbird.models.prospect import Prospect
-from sellbird.models.company import Company
+from dealwren.state import StateManager
+from dealwren.models.prospect import Prospect
+from dealwren.models.company import Company
 
 
 @pytest_asyncio.fixture

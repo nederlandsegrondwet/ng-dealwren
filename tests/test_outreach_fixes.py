@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from sellbird.agents.sender import Sender
+from dealwren.agents.sender import Sender
 
 
 def _render(text, company):

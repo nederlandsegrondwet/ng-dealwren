@@ -1,11 +1,28 @@
 # Changelog
 
-Notable changes to Sellbird, called Harvey until 0.4.0. Dates are release dates; the format follows
+Notable changes to DealWren, a fork of Sellbird (called Harvey until 0.4.0).
+Entries below the DealWren section are Sellbird's own history, kept as written. Dates are release dates; the format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) loosely and versions
 follow [semver](https://semver.org/), with the caveat that Harvey is pre-1.0 and
 minor versions can still change behaviour.
 
 ## [Unreleased]
+
+### Changed
+
+- **Sellbird is now DealWren, a fork.** The package, the `dealwren` command,
+  `dealwren.yaml`, `dealwren.local.yaml`, `data/dealwren.db`, the
+  `DEALWREN_*` environment variables, the keychain service and the dashboard
+  all carry the new name. Webhooks send `DealWren-Event`,
+  `DealWren-Delivery` and `DealWren-Signature` headers.
+- **Switching from Sellbird keeps your setup.** On first run DealWren moves
+  `sellbird.*` (and Harvey-era `harvey.*`) files to their new names, reads
+  `SELLBIRD_*`/`HARVEY_*` settings when the `DEALWREN_*` one is unset, and
+  still finds keys Sellbird saved in the keychain.
+- Removed the `harvey` command, the upstream Contributor License Agreement
+  and its workflow, links to the upstream maintainer's X account and hosted
+  service, and the upstream affiliate link (TrulyInbox is linked plainly).
+
 
 ### Fixed
 
