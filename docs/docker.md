@@ -2,13 +2,13 @@
 
 Docker Compose runs the dashboard; start and stop the heartbeat from its
 Actions card. Host networking preserves the dashboard's loopback-only bind at
-`127.0.0.1:5555`. This Compose setup supports native Linux; use the pip install
-above on macOS or Windows. On a remote Linux host, reach the dashboard through
+`127.0.0.1:5555`. This Compose setup supports native Linux. On macOS, install
+with `scripts/install.sh` instead; on Windows, use the pip install in the README. On a remote Linux host, reach the dashboard through
 an SSH tunnel rather than exposing its port to the network.
 
 ```bash
 git clone https://github.com/nederlandsegrondwet/ng-dealwren.git
-cd dealwren
+cd ng-dealwren
 
 # Create the credentials file only if you do not already have one.
 test -e .env || cp .env.example .env
