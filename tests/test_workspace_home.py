@@ -45,11 +45,17 @@ def test_default_home_follows_patched_dashboard_db_path(monkeypatch, tmp_path):
     assert current_home().data_dir == tmp_path / "x"
 
 
-def test_default_home_reads_legacy_globals():
+def test_default_home_reads_legacy_globals(monkeypatch):
     import dealwren.dashboard as dash
     import dealwren.integrations.microsoft as ms
+    import dealwren.state as state
     from dealwren.paths import PROJECT_ROOT
 
+    # conftest points DB_PATH at a temp file; this test checks the real
+    # defaults (only paths are compared, nothing is opened).
+    real_db = PROJECT_ROOT / "data" / "dealwren.db"
+    monkeypatch.setattr(dash, "DB_PATH", real_db)
+    monkeypatch.setattr(state, "DB_PATH", real_db)
     h = default_home()
     assert h.root == PROJECT_ROOT
     assert h.config_file is None and not h.hosted

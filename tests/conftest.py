@@ -43,6 +43,20 @@ def _private_dashboard_token(tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _private_database(tmp_path_factory, monkeypatch):
+    """Never create or open the checkout's real data/dealwren.db. Several
+    dashboard reads (setup status, can-send checks) open the database, and
+    parallel workers would otherwise share one file. Tests that need a
+    particular database still set DB_PATH themselves."""
+    import dealwren.dashboard as dash
+    import dealwren.state as state
+
+    db = tmp_path_factory.mktemp("db") / "dealwren.db"
+    monkeypatch.setattr(dash, "DB_PATH", db)
+    monkeypatch.setattr(state, "DB_PATH", db)
+
+
+@pytest.fixture(autouse=True)
 def _stand_in_claude_cli(request, monkeypatch):
     claude_runtime.clear_cache()
     if request.node.get_closest_marker("real_claude_cli"):
