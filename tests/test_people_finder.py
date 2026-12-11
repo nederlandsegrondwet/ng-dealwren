@@ -12,6 +12,7 @@ import pytest
 
 from dealwren.collectors import people
 from dealwren.collectors.profile import ProfileCollector
+from tests.timing import within_cpu_budget
 
 detect_people = ProfileCollector(state=None).detect_people
 
@@ -397,22 +398,17 @@ ADVERSARIAL = {
 
 @pytest.mark.parametrize("kind", sorted(ADVERSARIAL))
 def test_address_scan_is_linear_on_adversarial_pages(kind):
-    import time
     html = ADVERSARIAL[kind]()
-    # CPU time, not wall time: parallel test workers must not slow the clock.
-    start = time.process_time()
-    people.emails_on_page(html)
-    assert time.process_time() - start < 1.0
+    assert within_cpu_budget(lambda: people.emails_on_page(html), 1.0)
 
 
 def test_nested_testimonials_are_bounded():
-    import time
     html = "<div class='testimonial'>" * 2000 + "x" + "</div>" * 2000
-    # CPU time, not wall time: parallel test workers must not slow the clock.
-    start = time.process_time()
-    people.drop_quoted(html)
-    people.find_people([("https://acme.com", html)], "acme.com")
-    assert time.process_time() - start < 1.0
+
+    def scan():
+        people.drop_quoted(html)
+        people.find_people([("https://acme.com", html)], "acme.com")
+    assert within_cpu_budget(scan, 1.0)
 
 
 def test_whole_page_is_scanned_not_just_the_top():

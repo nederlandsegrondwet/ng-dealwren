@@ -136,12 +136,11 @@ def test_codecs_that_arent_mail_charsets_fall_back_to_utf8(charset):
     """punycode is quadratic (a few MB stalled the heartbeat for minutes) and
     turned "unsubscribe" into garbage; the escape codecs let a sender shape
     the text. None is a real mail charset."""
-    import time
+    from tests.timing import within_cpu_budget
     body = b"Please unsubscribe me. " + b"9" * 300_000
-    # CPU time, not wall time: parallel test workers must not slow the clock.
-    started = time.process_time()
-    text = GmailProvider._extract_text(_part(body, f"text/plain; charset={charset}"))
-    assert time.process_time() - started < 1
+    part = _part(body, f"text/plain; charset={charset}")
+    assert within_cpu_budget(lambda: GmailProvider._extract_text(part), 1)
+    text = GmailProvider._extract_text(part)
     assert text.startswith("Please unsubscribe me.")
 
 

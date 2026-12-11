@@ -784,12 +784,9 @@ def test_spanish_that_is_not_an_opt_out(reply):
 
 
 def test_a_long_spanish_reply_is_quick():
-    import time
+    from tests.timing import within_cpu_budget
     text = "no saquenme " * 20000
-    # CPU time, not wall time: parallel test workers must not slow the clock.
-    started = time.process_time()
-    _opt_out_reason(text, text)
-    assert time.process_time() - started < 2
+    assert within_cpu_budget(lambda: _opt_out_reason(text, text), 2)
 
 
 @pytest.mark.asyncio
@@ -867,12 +864,9 @@ def test_french_that_is_not_an_opt_out(reply):
 
 
 def test_a_long_french_reply_is_quick():
-    import time
+    from tests.timing import within_cpu_budget
     text = "ne pas retirez-moi " * 20000
-    # CPU time, not wall time: parallel test workers must not slow the clock.
-    started = time.process_time()
-    _opt_out_reason(text, text)
-    assert time.process_time() - started < 2
+    assert within_cpu_budget(lambda: _opt_out_reason(text, text), 2)
 
 
 @pytest.mark.asyncio
