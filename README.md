@@ -22,7 +22,7 @@ It runs on your own machine, and by default nothing goes out until you approve i
   <a href="https://github.com/ethanplusai/sellbird"><img alt="Fork of Sellbird" src="https://img.shields.io/badge/fork%20of-Sellbird-8aa0ad"></a>
 </p>
 
-> **DealWren is a fork of [Sellbird](https://github.com/ethanplusai/sellbird)** (formerly Harvey), the open-source outreach platform by its original authors, released under the AGPL. Running Sellbird already? Your setup carries over: see [Switching from Sellbird](#switching-from-sellbird).
+> **DealWren is built on [Sellbird](https://github.com/ethanplusai/sellbird).** Sellbird (formerly Harvey) is the open-source outreach platform created by Ethan Rogers and the Sellbird contributors, and almost everything that works well here started there. DealWren began as a fork with the idea of growing it into its own project, with its own direction and priorities. It is independent: not made by, affiliated with, or endorsed by the Sellbird team. If you like what you see, go give [Sellbird](https://github.com/ethanplusai/sellbird) a star too. Running Sellbird already? Your setup carries over: see [Switching from Sellbird](#switching-from-sellbird).
 
 ## Inside your agent
 
@@ -252,6 +252,10 @@ database, the logs and the dashboard token.
 Pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers keeping real contact data out of the repo, test email, and signing off your commits. Found a security problem? Follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
+
+## Thanks to Sellbird
+
+DealWren would not exist without [Sellbird](https://github.com/ethanplusai/sellbird) and everyone who built it. We're grateful they released it as open source, and we keep their copyright notices, their license and their history intact. Where a fix or feature comes from Sellbird's own work, the commit says so and credits the original pull request. Fixes we make that could help Sellbird too are open for them to take, under the same license.
 
 ## License
 
