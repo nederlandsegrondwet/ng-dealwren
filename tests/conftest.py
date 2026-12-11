@@ -29,12 +29,31 @@ def pytest_configure(config):
 
 @pytest.fixture(autouse=True)
 def _private_dashboard_token(tmp_path_factory):
-    """Never create or read the checkout's real data/dashboard-token."""
+    """Never create or read the checkout's real data/dashboard-token or
+    data/agent-token. Parallel workers share the checkout, so a token file
+    there would be one test's state leaking into another's."""
     import dealwren.dashboard as dash
 
-    dash.token_store.configure(tmp_path_factory.mktemp("token") / "dashboard-token")
+    tokens = tmp_path_factory.mktemp("token")
+    dash.token_store.configure(tokens / "dashboard-token")
+    dash.agent_token_store.configure(tokens / "agent-token")
     yield
     dash.token_store.configure(dash.TOKEN_FILE)
+    dash.agent_token_store.configure(dash.AGENT_TOKEN_FILE)
+
+
+@pytest.fixture(autouse=True)
+def _private_database(tmp_path_factory, monkeypatch):
+    """Never create or open the checkout's real data/dealwren.db. Several
+    dashboard reads (setup status, can-send checks) open the database, and
+    parallel workers would otherwise share one file. Tests that need a
+    particular database still set DB_PATH themselves."""
+    import dealwren.dashboard as dash
+    import dealwren.state as state
+
+    db = tmp_path_factory.mktemp("db") / "dealwren.db"
+    monkeypatch.setattr(dash, "DB_PATH", db)
+    monkeypatch.setattr(state, "DB_PATH", db)
 
 
 @pytest.fixture(autouse=True)

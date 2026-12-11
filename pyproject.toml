@@ -43,6 +43,8 @@ dependencies = [
 dev = [
     "pytest>=8.0,<9",
     "pytest-asyncio>=0.23,<1",
+    # Parallel test runs: python -m pytest -n auto (see CONTRIBUTING.md).
+    "pytest-xdist>=3.5,<4",
 ]
 
 [project.urls]
