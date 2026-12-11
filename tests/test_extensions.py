@@ -158,8 +158,11 @@ def test_an_extension_cannot_take_a_built_in_command(registry, monkeypatch):
 
 # ── the dashboard ──
 
-def test_build_app_puts_its_routers_first_and_keeps_the_built_in_routes():
+def test_build_app_puts_its_routers_first_and_keeps_the_built_in_routes(tmp_path, monkeypatch):
     import dealwren.dashboard as dash
+
+    # /api/setup-status opens the database: keep it out of the checkout's data/.
+    monkeypatch.setattr(dash, "DB_PATH", tmp_path / "data" / "dealwren.db")
 
     router = APIRouter()
 

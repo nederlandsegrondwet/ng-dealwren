@@ -29,12 +29,17 @@ def pytest_configure(config):
 
 @pytest.fixture(autouse=True)
 def _private_dashboard_token(tmp_path_factory):
-    """Never create or read the checkout's real data/dashboard-token."""
+    """Never create or read the checkout's real data/dashboard-token or
+    data/agent-token. Parallel workers share the checkout, so a token file
+    there would be one test's state leaking into another's."""
     import dealwren.dashboard as dash
 
-    dash.token_store.configure(tmp_path_factory.mktemp("token") / "dashboard-token")
+    tokens = tmp_path_factory.mktemp("token")
+    dash.token_store.configure(tokens / "dashboard-token")
+    dash.agent_token_store.configure(tokens / "agent-token")
     yield
     dash.token_store.configure(dash.TOKEN_FILE)
+    dash.agent_token_store.configure(dash.AGENT_TOKEN_FILE)
 
 
 @pytest.fixture(autouse=True)
